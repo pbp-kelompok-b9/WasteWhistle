@@ -1,5 +1,6 @@
 from django.urls import path
 from . import api_views
+from rest_framework.authtoken import views as authtoken_views
 
 app_name = "comment_api"
 
