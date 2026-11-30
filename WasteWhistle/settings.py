@@ -29,7 +29,7 @@ SECRET_KEY = 'django-insecure-yiolv02g75r#y7xy7nxqw4^h*@hydca%m&qa)9pstw36651n7e
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ["localhost", "127.0.0.1", "ahmad-rafa-wastewhistle9b.pws.cs.ui.ac.id"]
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "ahmad-rafa-wastewhistle9b.pws.cs.ui.ac.id", "10.0.2.2"]
 CSRF_TRUSTED_ORIGINS = ["https://ahmad-rafa-wastewhistle9b.pws.cs.ui.ac.id"]
 PRODUCTION = os.getenv('PRODUCTION', 'False').lower() == 'true'
 
@@ -50,9 +50,11 @@ INSTALLED_APPS = [
     'rewards',
     'rest_framework',
     'rest_framework.authtoken',
+    'corsheaders'
 ]
 
 MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.locale.LocaleMiddleware',
@@ -63,6 +65,24 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
 ]
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "TokenAuthentication",
+        "SessionAuthentication",
+        # TODO: Enable TokenAuthentication first, followed by SessionAuthentication,
+        #       so mobile clients use tokens (and get 401 on missing/invalid tokens)
+        #       while web pages keep using sessions
+    ],
+}
+
+CORS_ALLOW_ALL_ORIGINS = not PRODUCTION
+if PRODUCTION:
+    CORS_ALLOWED_ORIGINS = [
+        origin.strip()
+        for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",")
+        if origin.strip()
+    ]
 
 ROOT_URLCONF = 'WasteWhistle.urls'
 
