@@ -68,8 +68,8 @@ MIDDLEWARE = [
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "TokenAuthentication",
-        "SessionAuthentication",
+        "rest_framework.authentication.TokenAuthentication",
+        "rest_framework.authentication.SessionAuthentication"
         # TODO: Enable TokenAuthentication first, followed by SessionAuthentication,
         #       so mobile clients use tokens (and get 401 on missing/invalid tokens)
         #       while web pages keep using sessions
