@@ -42,3 +42,8 @@ def reward_points_on_report(sender, instance, created, **kwargs):
             alasan=f"Membuat laporan: {instance.title}",
             referensi=f"report-{instance.pk}"  # Mencegah duplikasi poin untuk laporan yang sama
         )
+
+
+class ReportPhoto(models.Model):
+    report = models.OneToOneField(Report, primary_key=True, related_name="evidence", on_delete=models.CASCADE)
+    jpeg = models.BinaryField()
