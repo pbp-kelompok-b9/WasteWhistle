@@ -3,12 +3,32 @@ from uuid import uuid4
 from django.db import transaction
 from rest_framework import status, viewsets
 from rest_framework.authentication import SessionAuthentication, TokenAuthentication
+from rest_framework.authtoken.models import Token
+from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 
 from .models import Report
 from .serializers import CreateReportSerializer, ReportSerializer
+
+
+class LoginThrottle(AnonRateThrottle):
+    rate = "30/minute"
+
+
+class ReportLogin(ObtainAuthToken):
+    throttle_classes = [LoginThrottle]
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.validated_data["user"]
+        token, _ = Token.objects.get_or_create(user=user)
+        response = Response({"token": token.key, "can_moderate": user.is_staff or user.is_superuser})
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class ReportViewSet(viewsets.ModelViewSet):
