@@ -4,7 +4,7 @@ from education import api_views
 
 urlpatterns = [
     path("auth/token/", ObtainAuthToken.as_view(), name="api_token_auth"),
-    path("auth/token/revoke/", api_views.revoke_token, name="api_token_revoke"),
+    path("auth/logout/", api_views.api_logout, name="api_logout_auth"),
     path("waste-guides/", api_views.waste_guide_list, name="waste_guide_api"),
     path("waste-guides/<uuid:pk>/", api_views.waste_guide_detail, name="waste_guide_detail_api"),
     path("decomposition-infos/", api_views.decomposition_info_list, name="decomposition_info_api"),

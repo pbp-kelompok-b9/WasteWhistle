@@ -15,8 +15,6 @@ from .serializers import (
     QuizAttemptSerializer, QuizQuestionSerializer, WasteGuideSerializer,
 )
 
-API_AUTHENTICATION_CLASSES = [SessionAuthentication, TokenAuthentication]
-
 
 class IsAdminUserOrReadOnly(permissions.BasePermission):
     def has_permission(self, request, view):
@@ -26,7 +24,6 @@ class IsAdminUserOrReadOnly(permissions.BasePermission):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([IsAdminUserOrReadOnly])
 def waste_guide_list(request):
     if request.method in ("GET", "HEAD"):
@@ -44,7 +41,6 @@ def waste_guide_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([IsAdminUserOrReadOnly])
 def waste_guide_detail(request, pk):
     guide = get_object_or_404(WasteGuide, pk=pk)
@@ -62,7 +58,6 @@ def waste_guide_detail(request, pk):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([IsAdminUserOrReadOnly])
 def decomposition_info_list(request):
     if request.method in ("GET", "HEAD"):
@@ -75,7 +70,6 @@ def decomposition_info_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([IsAdminUserOrReadOnly])
 def decomposition_info_detail(request, pk):
     info = get_object_or_404(DecompositionInfo, pk=pk)
@@ -93,7 +87,6 @@ def decomposition_info_detail(request, pk):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([IsAdminUserOrReadOnly])
 def myth_or_fact_list(request):
     if request.method in ("GET", "HEAD"):
@@ -106,7 +99,6 @@ def myth_or_fact_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([IsAdminUserOrReadOnly])
 def myth_or_fact_detail(request, pk):
     item = get_object_or_404(MythOrFact, pk=pk)
@@ -129,7 +121,7 @@ def _today_quiz_response(user, start_if_missing=False):
     if attempt and attempt.score is not None:
         return Response({"status": "completed", "attempt": QuizAttemptSerializer(attempt).data})
 
-    if attempt is None and start_if_missing:
+    if start_if_missing and (attempt is None or not attempt.has_valid_questions()):
         attempt = QuizAttempt.start_daily(user, today)
     if attempt is None:
         if not start_if_missing:
@@ -167,21 +159,18 @@ def _today_quiz_response(user, start_if_missing=False):
 
 
 @api_view(["GET"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([permissions.IsAuthenticated])
 def today_quiz_api(request):
     return _today_quiz_response(request.user)
 
 
 @api_view(["POST"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([permissions.IsAuthenticated])
 def start_quiz_api(request):
     return _today_quiz_response(request.user, start_if_missing=True)
 
 
 @api_view(["POST"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([permissions.IsAuthenticated])
 def answer_question_api(request):
     today = timezone.localdate()
@@ -256,7 +245,6 @@ def _submit_daily_quiz(request):
 
 
 @api_view(["GET", "POST"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([permissions.IsAuthenticated])
 def quiz_attempt_list(request):
     if request.method == "POST":
@@ -266,15 +254,9 @@ def quiz_attempt_list(request):
     ).order_by("-attempt_date", "-id")
     return Response({"results": QuizAttemptSerializer(attempts, many=True).data})
 
-
 @api_view(["POST"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([permissions.IsAuthenticated])
-def revoke_token(request):
-    if not isinstance(request.auth, Token):
-        return Response(
-            {"detail": "Gunakan autentikasi token untuk mencabut token."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-    request.auth.delete()
+def api_logout(request):
+    if request.auth is not None:
+        request.auth.delete()
     return Response(status=status.HTTP_204_NO_CONTENT)
