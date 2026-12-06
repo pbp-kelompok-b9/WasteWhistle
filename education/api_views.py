@@ -16,7 +16,17 @@ from .serializers import (
 )
 
 
-class IsAdminUserOrReadOnly(permissions.BasePermission):
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+def current_user_api(request):
+    """Expose the authenticated user's staff flag to the mobile client."""
+    return Response({
+        "username": request.user.get_username(),
+        "is_staff": request.user.is_staff,
+    })
+
+
+class isStaffOrReadOnly(permissions.BasePermission):
     def has_permission(self, request, view):
         if request.method in permissions.SAFE_METHODS:
             return True
@@ -24,7 +34,7 @@ class IsAdminUserOrReadOnly(permissions.BasePermission):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@permission_classes([IsAdminUserOrReadOnly])
+@permission_classes([isStaffOrReadOnly])
 def waste_guide_list(request):
     if request.method in ("GET", "HEAD"):
         guides = WasteGuide.objects.order_by("name")
@@ -41,7 +51,7 @@ def waste_guide_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@permission_classes([IsAdminUserOrReadOnly])
+@permission_classes([isStaffOrReadOnly])
 def waste_guide_detail(request, pk):
     guide = get_object_or_404(WasteGuide, pk=pk)
     if request.method in ("GET", "HEAD"):
@@ -58,7 +68,7 @@ def waste_guide_detail(request, pk):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@permission_classes([IsAdminUserOrReadOnly])
+@permission_classes([isStaffOrReadOnly])
 def decomposition_info_list(request):
     if request.method in ("GET", "HEAD"):
         infos = DecompositionInfo.objects.order_by("estimated_days")
@@ -70,7 +80,7 @@ def decomposition_info_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@permission_classes([IsAdminUserOrReadOnly])
+@permission_classes([isStaffOrReadOnly])
 def decomposition_info_detail(request, pk):
     info = get_object_or_404(DecompositionInfo, pk=pk)
     if request.method in ("GET", "HEAD"):
@@ -87,7 +97,7 @@ def decomposition_info_detail(request, pk):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@permission_classes([IsAdminUserOrReadOnly])
+@permission_classes([isStaffOrReadOnly])
 def myth_or_fact_list(request):
     if request.method in ("GET", "HEAD"):
         myths = MythOrFact.objects.all()
@@ -99,7 +109,7 @@ def myth_or_fact_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@permission_classes([IsAdminUserOrReadOnly])
+@permission_classes([isStaffOrReadOnly])
 def myth_or_fact_detail(request, pk):
     item = get_object_or_404(MythOrFact, pk=pk)
     if request.method in ("GET", "HEAD"):
