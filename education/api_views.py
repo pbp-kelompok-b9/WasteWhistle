@@ -2,8 +2,7 @@ from django.shortcuts import get_object_or_404
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import permissions, status
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
-from rest_framework.authentication import SessionAuthentication, TokenAuthentication
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.authtoken.models import Token
 
@@ -26,7 +25,7 @@ def current_user_api(request):
     })
 
 
-class isStaffOrReadOnly(permissions.BasePermission):
+class IsStaffOrReadOnly(permissions.BasePermission):
     def has_permission(self, request, view):
         if request.method in permissions.SAFE_METHODS:
             return True
@@ -34,7 +33,7 @@ class isStaffOrReadOnly(permissions.BasePermission):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@permission_classes([isStaffOrReadOnly])
+@permission_classes([IsStaffOrReadOnly])
 def waste_guide_list(request):
     if request.method in ("GET", "HEAD"):
         guides = WasteGuide.objects.order_by("name")
@@ -51,7 +50,7 @@ def waste_guide_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@permission_classes([isStaffOrReadOnly])
+@permission_classes([IsStaffOrReadOnly])
 def waste_guide_detail(request, pk):
     guide = get_object_or_404(WasteGuide, pk=pk)
     if request.method in ("GET", "HEAD"):
@@ -68,7 +67,7 @@ def waste_guide_detail(request, pk):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@permission_classes([isStaffOrReadOnly])
+@permission_classes([IsStaffOrReadOnly])
 def decomposition_info_list(request):
     if request.method in ("GET", "HEAD"):
         infos = DecompositionInfo.objects.order_by("estimated_days")
@@ -80,7 +79,7 @@ def decomposition_info_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@permission_classes([isStaffOrReadOnly])
+@permission_classes([IsStaffOrReadOnly])
 def decomposition_info_detail(request, pk):
     info = get_object_or_404(DecompositionInfo, pk=pk)
     if request.method in ("GET", "HEAD"):
@@ -97,7 +96,7 @@ def decomposition_info_detail(request, pk):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@permission_classes([isStaffOrReadOnly])
+@permission_classes([IsStaffOrReadOnly])
 def myth_or_fact_list(request):
     if request.method in ("GET", "HEAD"):
         myths = MythOrFact.objects.all()
@@ -109,7 +108,7 @@ def myth_or_fact_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@permission_classes([isStaffOrReadOnly])
+@permission_classes([IsStaffOrReadOnly])
 def myth_or_fact_detail(request, pk):
     item = get_object_or_404(MythOrFact, pk=pk)
     if request.method in ("GET", "HEAD"):
@@ -267,6 +266,6 @@ def quiz_attempt_list(request):
 @api_view(["POST"])
 @permission_classes([permissions.IsAuthenticated])
 def api_logout(request):
-    if request.auth is not None:
+    if isinstance(request.auth, Token):
         request.auth.delete()
     return Response(status=status.HTTP_204_NO_CONTENT)
