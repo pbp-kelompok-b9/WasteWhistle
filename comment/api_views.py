@@ -13,6 +13,11 @@ from .models import Comment
 from .permissions import IsCommentOwnerOrStaffDelete
 from .serializers import CommentSerializer
 
+from rest_framework import status
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
 
 @api_view(["GET", "POST"])
 @authentication_classes([SessionAuthentication])
@@ -63,3 +68,11 @@ def comment_detail(request, pk):
     else:
         serializer.save()
     return Response(serializer.data)
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def api_logout(request):
+    # TODO: Delete request.auth if it is not None, then return HTTP 204 No Content
+    if request.auth is not None:
+        request.auth.delete()
+    return Response(status=status.HTTP_204_NO_CONTENT)
