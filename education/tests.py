@@ -78,16 +78,46 @@ class EducationApiTests(TestCase):
         self.assertEqual(login.status_code, 200)
         key = login.json()["token"]
         self.assertTrue(Token.objects.filter(key=key, user=self.user).exists())
+        me_response = self.client.get(
+            reverse("api_current_user"), HTTP_AUTHORIZATION=f"Token {key}",
+        )
+        self.assertEqual(me_response.status_code, 200)
+        self.assertEqual(me_response.json(), {"username": "learner", "is_staff": False})
         today_response = self.client.get(
             reverse("today_quiz_api"), HTTP_AUTHORIZATION=f"Token {key}",
         )
         self.assertEqual(today_response.status_code, 200)
         self.assertEqual(today_response.json()["status"], "not_started")
         revoked = self.client.post(
-            reverse("api_token_revoke"), HTTP_AUTHORIZATION=f"Token {key}",
+            reverse("api_logout_auth"), HTTP_AUTHORIZATION=f"Token {key}",
         )
         self.assertEqual(revoked.status_code, 204)
         self.assertFalse(Token.objects.filter(key=key).exists())
+
+    def test_current_user_and_token_staff_permissions(self):
+        self.assertIn(self.client.get(reverse("api_current_user")).status_code, (401, 403))
+        staff_token = Token.objects.create(user=self.staff)
+        learner_token = Token.objects.create(user=self.user)
+        staff_me = self.client.get(
+            reverse("api_current_user"), HTTP_AUTHORIZATION=f"Token {staff_token.key}",
+        )
+        self.assertEqual(staff_me.status_code, 200)
+        self.assertEqual(staff_me.json(), {"username": "editor", "is_staff": True})
+
+        payload = {
+            "name": "Token guide", "category": "organik",
+            "description": "Description", "handling_instruction": "Handling",
+        }
+        forbidden = self.json_post(
+            reverse("waste_guide_api"), payload,
+            HTTP_AUTHORIZATION=f"Token {learner_token.key}",
+        )
+        self.assertEqual(forbidden.status_code, 403)
+        allowed = self.json_post(
+            reverse("waste_guide_api"), payload,
+            HTTP_AUTHORIZATION=f"Token {staff_token.key}",
+        )
+        self.assertEqual(allowed.status_code, 201)
 
     def test_quiz_start_is_stable_and_does_not_expose_correct_category(self):
         self.client.force_login(self.user)
