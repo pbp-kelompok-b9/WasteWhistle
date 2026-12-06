@@ -2,8 +2,7 @@ from django.shortcuts import get_object_or_404
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import permissions, status
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
-from rest_framework.authentication import SessionAuthentication, TokenAuthentication
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.authtoken.models import Token
 
@@ -15,10 +14,18 @@ from .serializers import (
     QuizAttemptSerializer, QuizQuestionSerializer, WasteGuideSerializer,
 )
 
-API_AUTHENTICATION_CLASSES = [SessionAuthentication, TokenAuthentication]
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+def current_user_api(request):
+    """Expose the authenticated user's staff flag to the mobile client."""
+    return Response({
+        "username": request.user.get_username(),
+        "is_staff": request.user.is_staff,
+    })
 
 
-class IsAdminUserOrReadOnly(permissions.BasePermission):
+class IsStaffOrReadOnly(permissions.BasePermission):
     def has_permission(self, request, view):
         if request.method in permissions.SAFE_METHODS:
             return True
@@ -26,8 +33,7 @@ class IsAdminUserOrReadOnly(permissions.BasePermission):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
-@permission_classes([IsAdminUserOrReadOnly])
+@permission_classes([IsStaffOrReadOnly])
 def waste_guide_list(request):
     if request.method in ("GET", "HEAD"):
         guides = WasteGuide.objects.order_by("name")
@@ -44,8 +50,7 @@ def waste_guide_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
-@permission_classes([IsAdminUserOrReadOnly])
+@permission_classes([IsStaffOrReadOnly])
 def waste_guide_detail(request, pk):
     guide = get_object_or_404(WasteGuide, pk=pk)
     if request.method in ("GET", "HEAD"):
@@ -62,8 +67,7 @@ def waste_guide_detail(request, pk):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
-@permission_classes([IsAdminUserOrReadOnly])
+@permission_classes([IsStaffOrReadOnly])
 def decomposition_info_list(request):
     if request.method in ("GET", "HEAD"):
         infos = DecompositionInfo.objects.order_by("estimated_days")
@@ -75,8 +79,7 @@ def decomposition_info_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
-@permission_classes([IsAdminUserOrReadOnly])
+@permission_classes([IsStaffOrReadOnly])
 def decomposition_info_detail(request, pk):
     info = get_object_or_404(DecompositionInfo, pk=pk)
     if request.method in ("GET", "HEAD"):
@@ -93,8 +96,7 @@ def decomposition_info_detail(request, pk):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
-@permission_classes([IsAdminUserOrReadOnly])
+@permission_classes([IsStaffOrReadOnly])
 def myth_or_fact_list(request):
     if request.method in ("GET", "HEAD"):
         myths = MythOrFact.objects.all()
@@ -106,8 +108,7 @@ def myth_or_fact_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
-@permission_classes([IsAdminUserOrReadOnly])
+@permission_classes([IsStaffOrReadOnly])
 def myth_or_fact_detail(request, pk):
     item = get_object_or_404(MythOrFact, pk=pk)
     if request.method in ("GET", "HEAD"):
@@ -129,7 +130,7 @@ def _today_quiz_response(user, start_if_missing=False):
     if attempt and attempt.score is not None:
         return Response({"status": "completed", "attempt": QuizAttemptSerializer(attempt).data})
 
-    if attempt is None and start_if_missing:
+    if start_if_missing and (attempt is None or not attempt.has_valid_questions()):
         attempt = QuizAttempt.start_daily(user, today)
     if attempt is None:
         if not start_if_missing:
@@ -167,21 +168,18 @@ def _today_quiz_response(user, start_if_missing=False):
 
 
 @api_view(["GET"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([permissions.IsAuthenticated])
 def today_quiz_api(request):
     return _today_quiz_response(request.user)
 
 
 @api_view(["POST"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([permissions.IsAuthenticated])
 def start_quiz_api(request):
     return _today_quiz_response(request.user, start_if_missing=True)
 
 
 @api_view(["POST"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([permissions.IsAuthenticated])
 def answer_question_api(request):
     today = timezone.localdate()
@@ -256,7 +254,6 @@ def _submit_daily_quiz(request):
 
 
 @api_view(["GET", "POST"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([permissions.IsAuthenticated])
 def quiz_attempt_list(request):
     if request.method == "POST":
@@ -266,15 +263,9 @@ def quiz_attempt_list(request):
     ).order_by("-attempt_date", "-id")
     return Response({"results": QuizAttemptSerializer(attempts, many=True).data})
 
-
 @api_view(["POST"])
-@authentication_classes(API_AUTHENTICATION_CLASSES)
 @permission_classes([permissions.IsAuthenticated])
-def revoke_token(request):
-    if not isinstance(request.auth, Token):
-        return Response(
-            {"detail": "Gunakan autentikasi token untuk mencabut token."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-    request.auth.delete()
+def api_logout(request):
+    if isinstance(request.auth, Token):
+        request.auth.delete()
     return Response(status=status.HTTP_204_NO_CONTENT)
