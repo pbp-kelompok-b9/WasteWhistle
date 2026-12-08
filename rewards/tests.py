@@ -1,4 +1,5 @@
-from unittest.mock import patch
+import socket
+from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -465,3 +466,73 @@ class RedeemRewardAjaxTest(RewardTestBase):
         response = self.client.get(self.url())
 
         self.assertEqual(response.status_code, 405)
+
+
+class RewardImageProxyTest(TestCase):
+    def setUp(self):
+        self.url = reverse("reward_image_proxy")
+
+    def test_url_wajib_diisi(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("url", response.json()["message"].lower())
+
+    def test_skema_tidak_didukung_ditolak(self):
+        response = self.client.get(
+            self.url, {"url": "ftp://example.com/gambar.png"}
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_alamat_internal_ditolak(self):
+        response = self.client.get(
+            self.url, {"url": "http://127.0.0.1/gambar.png"}
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    @patch("rewards.api_views.urllib.request.urlopen")
+    @patch("rewards.api_views.socket.getaddrinfo")
+    def test_gambar_diteruskan(self, mock_getaddrinfo, mock_urlopen):
+        mock_getaddrinfo.return_value = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))
+        ]
+        upstream = MagicMock()
+        upstream.__enter__.return_value = upstream
+        upstream.geturl.return_value = "https://example.com/gambar.png"
+        upstream.headers = {
+            "Content-Type": "image/png",
+            "Content-Length": "4",
+        }
+        upstream.read.side_effect = [b"\x89PNG", b""]
+        mock_urlopen.return_value = upstream
+
+        response = self.client.get(
+            self.url, {"url": "https://example.com/gambar.png"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"\x89PNG")
+        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertEqual(response["Access-Control-Allow-Origin"], "*")
+        self.assertIn("max-age", response["Cache-Control"])
+
+    @patch("rewards.api_views.urllib.request.urlopen")
+    @patch("rewards.api_views.socket.getaddrinfo")
+    def test_non_gambar_ditolak(self, mock_getaddrinfo, mock_urlopen):
+        mock_getaddrinfo.return_value = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))
+        ]
+        upstream = MagicMock()
+        upstream.__enter__.return_value = upstream
+        upstream.geturl.return_value = "https://example.com/halaman"
+        upstream.headers = {"Content-Type": "text/html"}
+        upstream.read.side_effect = [b"<html>", b""]
+        mock_urlopen.return_value = upstream
+
+        response = self.client.get(
+            self.url, {"url": "https://example.com/halaman"}
+        )
+
+        self.assertEqual(response.status_code, 415)
