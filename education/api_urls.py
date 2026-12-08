@@ -3,6 +3,7 @@ from rest_framework.authtoken.views import ObtainAuthToken
 from education import api_views
 
 urlpatterns = [
+    path("auth/register/", api_views.register_user_api, name="api_register_user"),
     path("auth/token/", ObtainAuthToken.as_view(), name="api_token_auth"),
     path("auth/me/", api_views.current_user_api, name="api_current_user"),
     path("auth/logout/", api_views.api_logout, name="api_logout_auth"),

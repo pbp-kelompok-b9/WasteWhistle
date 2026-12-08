@@ -1,4 +1,5 @@
 from django.shortcuts import get_object_or_404
+from django.contrib.auth.forms import UserCreationForm
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import permissions, status
@@ -23,6 +24,17 @@ def current_user_api(request):
         "username": request.user.get_username(),
         "is_staff": request.user.is_staff,
     })
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+def register_user_api(request):
+    """Register an account using the same validation as the web form."""
+    form = UserCreationForm(data=request.data)
+    if not form.is_valid():
+        return Response(form.errors.get_json_data(), status=status.HTTP_400_BAD_REQUEST)
+    form.save()
+    return Response({"detail": "Akun berhasil dibuat. Silakan masuk."}, status=status.HTTP_201_CREATED)
 
 
 class IsStaffOrReadOnly(permissions.BasePermission):
