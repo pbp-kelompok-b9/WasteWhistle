@@ -24,7 +24,7 @@ from rest_framework.response import Response
 @permission_classes([IsAuthenticated])
 def comment_list(request):
     if request.method == "GET":
-        comments = Comment.objects.filter(user=request.user)
+        comments = Comment.objects.all().order_by("-created_at")
         q = request.GET.get("q", "").strip()
         if q:
             comments = comments.filter(content__icontains=q)
